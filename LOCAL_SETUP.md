@@ -140,3 +140,14 @@ All four report `"ok": true`, `model_calls: 0`. `single-full prepare --domains a
 fail until real credentials and an endpoint equal to `INSIGHTPRO_GENERATION_BASE_URL` are
 filled in. `OPENALEX_API_KEY` is likewise empty (needed by CoI only). No credential was
 copied from another project into this repository.
+
+## Full-import closeout is automated and gated
+
+`.state/post_import.sh` (WSL, detached) waits for the importer, then verifies instead of assuming success:
+
+1. the importer log must contain `processed 2,669,631 records into .state/idea_vault.db` (the grouped format, not `2669631`);
+2. `technique_index` must exit 0 and write a non-empty `.state/technique_index.full.db`;
+3. `COUNT(*) FROM techniques_meta` in the index must equal `COUNT(*) FROM papers` in the vault;
+4. only then is `vault_api` started on 8901 and `/health` logged.
+
+Any failed gate exits without starting the API and leaves the reason in `.state/post_import.log`.
