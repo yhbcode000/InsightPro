@@ -1,0 +1,28 @@
+--- .tmp_orig_serve.py	2026-12-19 02:06:51.891482100 +0800
++++ .state/insightpro/serve.py	2026-12-19 01:57:33.024844800 +0800
+@@ -31,16 +31,17 @@
+     fd, temp_name = tempfile.mkstemp(prefix='index-', suffix='.db', dir=work_dir)
+     os.close(fd)
+     temporary = Path(temp_name)
++    source = sqlite3.connect(canonical.as_uri() + '?mode=ro', uri=True)
++    dest = sqlite3.connect(temporary)
+     try:
+-        with sqlite3.connect(canonical.as_uri() + '?mode=ro', uri=True) as source:
+-            with sqlite3.connect(temporary) as dest:
+-                source.backup(dest)
+-                dest.execute("UPDATE metadata SET value=? WHERE key='source'", (json.dumps(fingerprint(db)),))
+-                dest.commit()
+-        target = work_dir / 'api_index.db'
+-        os.replace(temporary, target)
++        source.backup(dest)
++        dest.execute("UPDATE metadata SET value=? WHERE key='source'", (json.dumps(fingerprint(db)),))
++        dest.commit()
+     finally:
+-        temporary.unlink(missing_ok=True)
++        dest.close()
++        source.close()
++    target = work_dir / 'api_index.db'
++    os.replace(temporary, target)
+     return db, target
+ 
+ def main():
