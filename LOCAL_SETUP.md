@@ -105,7 +105,11 @@ python -m ideascientist.serving.technique_index --db .state/idea_vault.db --out 
 python -m ideascientist.serving.vault_api --db .state/idea_vault.db --index .state/technique_index.db --host 127.0.0.1 --port 8901
 ```
 
-Current state: `test` split imported (272 records), technique index built, API live on
+Current state: `test` split imported (272 records), index renamed to
+`.state/technique_index.test-272.db`; **vault_api is offline while `--split all` rewrites the DB** — it
+rereads `idea_vault.db` by path while caching index IDs, so serving during the import pairs
+test-split IDs with unrelated rows. Restart only after the import finishes and a fresh index is
+built as `.state/technique_index.full.db`. The API was live on
 `http://127.0.0.1:8901/health` (`indexed_papers: 272`).
 
 **Full corpus import is not done.** `records/corpus` holds 2,669,631 papers; measured import
