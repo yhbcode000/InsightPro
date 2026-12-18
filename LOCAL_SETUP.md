@@ -84,19 +84,37 @@ curl -s http://127.0.0.1:8895/api/v1/stats
 `.env` points the project at it: `INSIGHTPRO_API_BASE_URL=http://127.0.0.1:8895`
 (the public service remains `https://insightpro-api.einsia.ai`).
 
-## Svalbard vault (IdeaScientist baseline, 13.3 GB)
+## Svalbard vault (IdeaScientist baseline)
 
 ```bash
-hf download Jerry999/SvalbardIdeaVault --repo-type dataset --local-dir .state/svalbard --max-workers 4
+HF_HUB_DISABLE_XET=1 HF_HUB_DOWNLOAD_TIMEOUT=30 hf download Jerry999/SvalbardIdeaVault \
+  --repo-type dataset --local-dir .state/svalbard --max-workers 6
+```
+
+- Payload is **6.58 GB / 33 files** (`usedStorage` on the Hub reports 13.3 GB because it counts
+  repository history; the tree API total matches 6.58 GB).
+- Throughput lesson: 2 workers stalled at ~0.5 MB/s with intermittent `peer closed connection`;
+  six workers plus `HF_HUB_DISABLE_XET=1` and a 30 s timeout held ~7.8 MB/s (finished in ~30 min).
+
+Build the vault DB and index:
+
+```bash
 export PYTHONPATH="$PWD/baselines/ideascientist/source:$PWD/baselines/runtime"
-python baselines/ideascientist/source/scripts/import_hf_vault.py --dataset .state/svalbard --db .state/idea_vault.db --split all
+python baselines/ideascientist/source/scripts/import_hf_vault.py --dataset .state/svalbard --db .state/idea_vault.db --split test
 python -m ideascientist.serving.technique_index --db .state/idea_vault.db --out .state/technique_index.db
 python -m ideascientist.serving.vault_api --db .state/idea_vault.db --index .state/technique_index.db --host 127.0.0.1 --port 8901
 ```
 
-Only one `hf download` may touch `.state/svalbard` at a time; a second process waits
-forever on `.cache/huggingface/*.lock` and the directory size stops growing. Kill the
-duplicates and clear `.cache` if that happens.
+Current state: `test` split imported (272 records), technique index built, API live on
+`http://127.0.0.1:8901/health` (`indexed_papers: 272`).
+
+**Full corpus import is not done.** `records/corpus` holds 2,669,631 papers; measured import
+rate is ~2.3k records/min on this host (22k records in 9.5 min, DB ~0.6 GB at that point), so
+the full `--split all` import is a ~19 h, tens-of-GB job. Run it overnight when the baseline
+is actually needed; `--split test` is enough for wiring and for `check`.
+
+Only one `hf download` may touch `.state/svalbard` at a time: a second process waits forever
+on `.cache/huggingface/*.lock` and the directory size stops growing.
 
 ## Checks
 
